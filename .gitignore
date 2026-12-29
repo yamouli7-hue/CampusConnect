@@ -1,0 +1,24 @@
+﻿# Local environment and credentials
+.env
+.env.*
+!.env.example
+
+# Python environments and generated files
+.venv/
+venv/
+**/.venv/
+**/venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Editor and local agent configuration
+.vscode/
+.agents/
+.claude/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+backend/skills-lock.json

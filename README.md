@@ -16,11 +16,17 @@ Before using registration or event edit/delete workflows, run `backend/migration
 
 ### Start Flask
 
-1. Install Python 3.13 or later.
-2. Create and activate a virtual environment at the repository root.
-3. Install API dependencies: `pip install -r requirements.txt`.
-4. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
-5. Run `python app.py` (Flask listens locally on port 5000).
+On Windows PowerShell, use the Python launcher (`py`) and the environment's interpreter directly. This also works when the `python` command is redirected to the Microsoft Store alias and avoids PowerShell activation-script policy issues.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+# Fill SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in .env, then:
+.\.venv\Scripts\python.exe app.py
+```
+
+Flask listens locally on port 5000. If `py -m venv .venv` reports that no Python installation is available, install Python 3.13 or later and enable the Python Launcher. The `python` command is optional.
 
 ### Start React
 
@@ -57,7 +63,7 @@ Never commit `.env` files or put a Supabase secret/service-role key in the front
 
 ## Verification
 
-- Flask route workflows: `python -m unittest discover -s backend/tests -v`
+- Flask route workflows on Windows PowerShell: `.\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v`
 - Frontend production build: `cd frontend && npm ci && npm run build`
 
 The Flask tests use an in-memory Supabase mock. They verify route behavior and simulated simultaneous calls; the SQL migration still needs to be applied to the actual Supabase project for database-level concurrency guarantees.

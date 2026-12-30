@@ -67,6 +67,9 @@ def api_errors(view):
         except HTTPError:
             app.logger.exception("Supabase service request failed")
             return jsonify({"error": "Supabase service is unavailable"}), 502
+        except Exception:
+            app.logger.exception("Unexpected API failure")
+            return jsonify({"error": "The request could not be completed"}), 500
 
     return wrapped
 
@@ -309,5 +312,6 @@ def list_event_attendees(event_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    debug_enabled = os.environ.get("FLASK_DEBUG", "").strip().casefold() in {"1", "true", "yes"}
+    app.run(debug=debug_enabled)
 

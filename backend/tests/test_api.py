@@ -265,6 +265,21 @@ class ApiWorkflowTests(unittest.TestCase):
         finally:
             api_module.supabase = original
 
+    def test_unexpected_backend_error_returns_json_500(self):
+        original = api_module.supabase
+
+        class BrokenSupabase:
+            def table(self, _name):
+                raise RuntimeError("unexpected database client failure")
+
+        try:
+            api_module.supabase = BrokenSupabase()
+            response = self.client.get("/api/users")
+            self.assertEqual(response.status_code, 500)
+            self.assertEqual(response.get_json(), {"error": "The request could not be completed"})
+        finally:
+            api_module.supabase = original
+
 
 if __name__ == "__main__":
     unittest.main()

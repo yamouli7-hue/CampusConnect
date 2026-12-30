@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, jsonBody } from "./api";
 
 const roleLabels = { student: "Student", organizer: "Organizer" };
@@ -38,6 +38,7 @@ function App() {
   const [attendeeQuery, setAttendeeQuery] = useState("");
   const [attendeeLoading, setAttendeeLoading] = useState(false);
   const [formError, setFormError] = useState("");
+  const refreshSequence = useRef(0);
 
   const currentUser = users.find((user) => user.id === activeUserId && String(user.role).toLowerCase() === role) || null;
   const registrationEventIds = useMemo(() => new Set(registrations.map((item) => item.event_id)), [registrations]);
@@ -47,12 +48,14 @@ function App() {
   );
 
   const refresh = useCallback(async (silent = false) => {
+    const sequence = ++refreshSequence.current;
     if (!silent) setLoading(true);
     try {
       const [people, eventRows] = await Promise.all([
         api(`/api/users?role=${role}`),
         api("/api/events"),
       ]);
+      if (sequence !== refreshSequence.current) return;
       const rolePeople = Array.isArray(people) ? people : [];
       setUsers((previous) => [...previous.filter((user) => String(user.role).toLowerCase() !== role), ...rolePeople]);
       setEvents(Array.isArray(eventRows) ? eventRows : []);
@@ -68,15 +71,16 @@ function App() {
 
       if (role === "student" && selectedId) {
         const mine = await api(`/api/me/registrations?user_id=${encodeURIComponent(selectedId)}`);
+        if (sequence !== refreshSequence.current) return;
         setRegistrations(Array.isArray(mine) ? mine : []);
       } else {
         setRegistrations([]);
       }
       setError("");
     } catch (loadError) {
-      setError(loadError.message || "Could not load CampusConnect data.");
+      if (sequence === refreshSequence.current) setError(loadError.message || "Could not load CampusConnect data.");
     } finally {
-      if (!silent) setLoading(false);
+      if (sequence === refreshSequence.current) setLoading(false);
     }
   }, [activeUserId, role]);
 
@@ -351,7 +355,7 @@ function StudentDashboard({ events, users, totalEvents, availableCount, registra
         <label className="search-box"><Icon>search</Icon><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search event or organizer…" aria-label="Search events" />{query && <button type="button" className="icon-button" onClick={() => setQuery("")} aria-label="Clear search"><Icon>close</Icon></button>}</label>
       </div>
       {events.length ? <div className="event-grid">{events.map((event, index) => <StudentEventCard key={event.id} event={event} index={index} organizerEmail={users.find((person) => person.id === event.organizer_id)?.email} registered={registrationEventIds.has(event.id)} busy={busy === `registration-${event.id}`} onDetails={onDetails} onRegister={onRegister} onCancel={onCancel} />)}</div> : <EmptyState icon="search_off" title="No matching events" detail="Try another search or choose a different event filter." />}
-    </> : <section className="registrations-panel"><div className="panel-heading"><div><h2>Your registrations</h2><p>Registered under {activeUser?.email || "the selected student"}.</p></div><span className="count-pill large">{registrations.length} total</span></div>{registrations.length ? <div className="registration-list">{registrations.map((registration) => <article className="registration-row" key={registration.id}><span className="registration-icon"><Icon>confirmation_number</Icon></span><div className="registration-main"><strong>{registration.event?.title || "Event"}</strong><span>{registration.event?.status || "Event"} · Registered {formatStamp(registration.created_at)}</span></div><div className="registration-capacity"><strong>{registration.event?.registration_count ?? "—"} registered</strong><span>{registration.event?.seats_remaining == null ? "Capacity not set" : `${registration.event.seats_remaining} seats left`}</span></div><button className="button secondary small" disabled={busy === `registration-${registration.event_id}`} onClick={() => onCancel(registration.event || { id: registration.event_id, title: "this event" })}>{busy === `registration-${registration.event_id}` ? "Working…" : "Cancel registration"}</button></article>)}</div> : <EmptyState icon="confirmation_number" title="No registrations yet" detail="Browse campus events and register to see them here." />}</section>}
+    </> : <section className="registrations-panel"><div className="panel-heading"><div><h2>Your registrations</h2><p>Registered under {activeUser?.email || "the selected student"}.</p></div><span className="count-pill large">{registrations.length} total</span></div>{registrations.length ? <div className="registration-list">{registrations.map((registration) => <article className="registration-row" key={registration.id}><span className="registration-icon"><Icon>confirmation_number</Icon></span><div className="registration-main"><strong>{registration.event?.title || "Event"}</strong><span>{registration.event?.status || "Event"} · Registered {formatStamp(registration.created_at)}</span></div><div className="registration-capacity"><strong>{registration.event?.registration_count ?? "—"} registered</strong><span>{registration.event?.seats_remaining == null ? "No seat limit" : `${registration.event.seats_remaining} seats left`}</span></div><button className="button secondary small" disabled={busy === `registration-${registration.event_id}`} onClick={() => onCancel(registration.event || { id: registration.event_id, title: "this event" })}>{busy === `registration-${registration.event_id}` ? "Working…" : "Cancel registration"}</button></article>)}</div> : <EmptyState icon="confirmation_number" title="No registrations yet" detail="Browse campus events and register to see them here." />}</section>}
   </section>;
 }
 
@@ -367,9 +371,10 @@ function StudentEventCard({ event, index, organizerEmail, registered, busy, onDe
 }
 
 function OrganizerDashboard({ activeUser, events, totalRegistrations, busy, onCreate, onEdit, onToggleStatus, onDelete, onAttendees }) {
-  const openCount = events.filter((event) => !statusIsClosed(event)).length;
+  const openEvents = events.filter((event) => !statusIsClosed(event));
+  const openCount = openEvents.filter((event) => event.seats_remaining == null || event.seats_remaining > 0).length;
   const hasUnlimitedSeats = events.some((event) => !statusIsClosed(event) && event.seats_remaining == null);
-  const seatsLeft = hasUnlimitedSeats ? "∞" : events.reduce((sum, event) => sum + Number(event.seats_remaining || 0), 0);
+  const seatsLeft = hasUnlimitedSeats ? "∞" : openEvents.reduce((sum, event) => sum + Number(event.seats_remaining || 0), 0);
   return <section className="dashboard-stack">
     <div className="organizer-heading"><div className="hero-copy"><p className="eyebrow">Organizer workspace</p><h1>Manage your events</h1><p>Create an event, keep capacity current, and review the students registered under {activeUser?.email || "this organizer"}.</p></div><button className="button primary" onClick={onCreate}><Icon>add</Icon>Create event</button></div>
     <div className="metric-grid four"><Metric icon="event_note" label="Events created" value={events.length} note="In your portfolio" /><Metric icon="groups" label="Registrations" value={totalRegistrations} note="Across your events" /><Metric icon="event_available" label="Open events" value={openCount} note="Accepting registrations" /><Metric icon="event_seat" label="Seats available" value={seatsLeft} note="Across open events" /></div>
@@ -383,8 +388,9 @@ function OrganizerEventRow({ event, busy, onEdit, onToggleStatus, onDelete, onAt
   const closed = statusIsClosed(event);
   const count = Number(event.registration_count || 0);
   const capacity = event.capacity == null ? null : Number(event.capacity);
+  const full = !closed && event.seats_remaining != null && event.seats_remaining <= 0;
   const fill = capacity ? Math.min(100, (count / capacity) * 100) : 0;
-  return <article className="manage-row"><div className="manage-event-title"><span className="manage-icon"><Icon>event</Icon></span><div><strong>{event.title}</strong><span className="muted-line">{event.id}</span></div></div><div className="manage-status"><span className={`status-chip ${closed ? "muted" : "success"}`}>{closed ? "Closed" : "Open"}</span></div><div className="manage-capacity"><div className="capacity-label"><strong>{count}</strong><span> / {capacity == null ? "No limit" : `${capacity} registrations`}</span></div>{capacity != null && <div className="progress-track"><span style={{ width: `${fill}%` }} /></div>}<small>{event.seats_remaining == null ? "No seat limit" : `${event.seats_remaining} seats remaining`}</small></div><div className="manage-actions"><button className="icon-action" onClick={() => onAttendees(event)} title="View registered students" aria-label={`View registered students for ${event.title}`}><Icon>group</Icon></button><button className="icon-action" onClick={() => onEdit(event)} title="Edit event" aria-label={`Edit ${event.title}`}><Icon>edit</Icon></button><button className="icon-action" disabled={busy} onClick={() => onToggleStatus(event)} title={closed ? "Reopen registration" : "Close registration"} aria-label={closed ? `Reopen ${event.title}` : `Close ${event.title}`}><Icon>{closed ? "lock_open" : "lock"}</Icon></button><button className="icon-action danger" disabled={busy} onClick={() => onDelete(event)} title="Delete event" aria-label={`Delete ${event.title}`}><Icon>delete</Icon></button></div></article>;
+  return <article className="manage-row"><div className="manage-event-title"><span className="manage-icon"><Icon>event</Icon></span><div><strong>{event.title}</strong><span className="muted-line">{event.id}</span></div></div><div className="manage-status"><span className={`status-chip ${closed ? "muted" : full ? "warning" : "success"}`}>{closed ? "Closed" : full ? "Full" : "Open"}</span></div><div className="manage-capacity"><div className="capacity-label"><strong>{count}</strong><span> / {capacity == null ? "No limit" : `${capacity} registrations`}</span></div>{capacity != null && <div className="progress-track"><span style={{ width: `${fill}%` }} /></div>}<small>{event.seats_remaining == null ? "No seat limit" : `${event.seats_remaining} seats remaining`}</small></div><div className="manage-actions"><button className="icon-action" onClick={() => onAttendees(event)} title="View registered students" aria-label={`View registered students for ${event.title}`}><Icon>group</Icon></button><button className="icon-action" onClick={() => onEdit(event)} title="Edit event" aria-label={`Edit ${event.title}`}><Icon>edit</Icon></button><button className="icon-action" disabled={busy} onClick={() => onToggleStatus(event)} title={closed ? "Reopen registration" : "Close registration"} aria-label={closed ? `Reopen ${event.title}` : `Close ${event.title}`}><Icon>{closed ? "lock_open" : "lock"}</Icon></button><button className="icon-action danger" disabled={busy} onClick={() => onDelete(event)} title="Delete event" aria-label={`Delete ${event.title}`}><Icon>delete</Icon></button></div></article>;
 }
 
 function EmptyState({ icon, title, detail, action }) {

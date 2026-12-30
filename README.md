@@ -4,9 +4,9 @@ CampusConnect is a React and Flask campus event hub backed by Supabase. It provi
 
 ## Project layout
 
-- `app.py` â€” Flask API, deployed from the repository root.
-- `frontend/` â€” React/Vite application.
-- `backend/migrations/001_registration_capacity.sql` â€” database functions and uniqueness constraint required for concurrent, capacity-safe registration.
+- `app.py` — Flask API, deployed from the repository root.
+- `frontend/` — React/Vite application.
+- `backend/migrations/001_registration_capacity.sql` — database functions and uniqueness constraint required for concurrent, capacity-safe registration.
 
 ## Local setup
 
@@ -42,7 +42,7 @@ Vite proxies `/api` requests to `http://127.0.0.1:5000`. To use a different loca
 - Students browse/filter/search events, register, view their registrations, and cancel a registration.
 - Organizers create, edit, close/reopen, and delete their events and can view registered student emails and applicant counts.
 - The app polls the API every 10 seconds and refreshes when the browser regains focus.
-- Available seats are calculated from `events.capacity - registrations`.
+- Available seats are calculated from `events.capacity - registrations`; a null capacity means there is no seat limit.
 
 The event schema currently stores only `title`, `capacity`, `status`, and `organizer_id`; the UI does not invent event dates, venues, or descriptions.
 

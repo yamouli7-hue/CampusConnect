@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from postgrest import APIError
+from httpx import ConnectError
 
 import app as api_module
 
@@ -104,7 +105,7 @@ class FakeRpc:
                     raise APIError({"code": "P0001", "message": "event_closed"})
                 if any(row["user_id"] == params["p_user_id"] and row["event_id"] == event["id"] for row in regs):
                     raise APIError({"code": "23505", "message": "duplicate_registration"})
-                if len([row for row in regs if row["event_id"] == event["id"]]) >= event["capacity"]:
+                if event["capacity"] is not None and len([row for row in regs if row["event_id"] == event["id"]]) >= event["capacity"]:
                     raise APIError({"code": "23514", "message": "event_full"})
                 row = {"id": f"registration-{db.next_registration}", "user_id": params["p_user_id"], "event_id": event["id"], "created_at": datetime.now(timezone.utc).isoformat()}
                 db.next_registration += 1
@@ -120,7 +121,7 @@ class FakeRpc:
                 if event["organizer_id"] != params["p_organizer_id"]:
                     raise APIError({"code": "42501", "message": "not_event_organizer"})
                 count = len([row for row in regs if row["event_id"] == event["id"]])
-                if params["p_capacity"] < count:
+                if params["p_capacity"] is not None and params["p_capacity"] < count:
                     raise APIError({"code": "23514", "message": "capacity_below_registrations"})
                 event.update({"title": params["p_title"], "capacity": params["p_capacity"], "status": params["p_status"]})
                 return SimpleNamespace(data=dict(event))
@@ -228,6 +229,41 @@ class ApiWorkflowTests(unittest.TestCase):
         self.assertEqual(len(students), 2)
         denied = self.client.patch("/api/events/event-1", json={"organizer_id": "student-1", "title": "Nope", "capacity": 2, "status": "open"})
         self.assertEqual(denied.status_code, 403)
+
+    def test_unlimited_capacity_can_be_created_edited_and_registered(self):
+        created = self.client.post("/api/events", json={"organizer_id": "organizer-1", "title": "Open campus day", "capacity": None})
+        self.assertEqual(created.status_code, 201)
+        event_id = created.get_json()["id"]
+        self.assertIsNone(created.get_json()["seats_remaining"])
+        changed = self.client.patch(f"/api/events/{event_id}", json={"organizer_id": "organizer-1", "title": "Open campus day, updated", "capacity": None, "status": "open"})
+        self.assertEqual(changed.status_code, 200)
+        for user_id in ("student-1", "student-2", "student-3"):
+            response = self.client.post("/api/registrations", json={"user_id": user_id, "event_id": event_id})
+            self.assertEqual(response.status_code, 201)
+        event = self.client.get(f"/api/events/{event_id}").get_json()
+        self.assertIsNone(event["seats_remaining"])
+        self.assertEqual(event["registration_count"], 3)
+
+    def test_invalid_json_and_invalid_capacity_return_client_errors(self):
+        malformed = self.client.patch("/api/events/event-1", data="{", content_type="application/json")
+        self.assertEqual(malformed.status_code, 400)
+        boolean_capacity = self.client.post("/api/events", json={"organizer_id": "organizer-1", "title": "Bad capacity", "capacity": True})
+        self.assertEqual(boolean_capacity.status_code, 400)
+
+    def test_supabase_network_error_returns_json_502(self):
+        original = api_module.supabase
+
+        class BrokenSupabase:
+            def table(self, _name):
+                raise ConnectError("network unavailable")
+
+        try:
+            api_module.supabase = BrokenSupabase()
+            response = self.client.get("/api/users")
+            self.assertEqual(response.status_code, 502)
+            self.assertIn("error", response.get_json())
+        finally:
+            api_module.supabase = original
 
 
 if __name__ == "__main__":

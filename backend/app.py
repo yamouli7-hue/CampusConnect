@@ -1,8 +1,9 @@
-﻿import os
+import os
 from functools import wraps
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
+from httpx import HTTPError
 from postgrest import APIError
 from supabase import Client, create_client
 
@@ -37,6 +38,8 @@ def db_error_response(error):
     message = str(getattr(error, "message", "") or "")
     lowered = message.lower()
 
+    if code in {"22P02", "22003", "22023"}:
+        return jsonify({"error": "Request contains an invalid identifier or value"}), 400
     if code == "23505" or "duplicate_registration" in lowered:
         return jsonify({"error": "User is already registered for this event"}), 409
     if "event_full" in lowered:
@@ -61,6 +64,9 @@ def api_errors(view):
             return view(*args, **kwargs)
         except APIError as error:
             return db_error_response(error)
+        except HTTPError:
+            app.logger.exception("Supabase service request failed")
+            return jsonify({"error": "Supabase service is unavailable"}), 502
 
     return wrapped
 
@@ -75,7 +81,7 @@ def registration_count(event_id):
     return response.count or 0
 
 
-def with_availability(event, organizer_email=None):
+def with_availability(event):
     result = dict(event)
     count = registration_count(result["id"])
     capacity = result.get("capacity")
@@ -134,8 +140,8 @@ def events_collection():
         return jsonify({"error": "organizer_id and title are required"}), 400
     if not organizer_exists(organizer_id):
         return jsonify({"error": "An organizer user is required"}), 400
-    if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1:
-        return jsonify({"error": "capacity must be a positive integer"}), 400
+    if capacity is not None and (isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1 or capacity > 2147483647):
+        return jsonify({"error": "capacity must be a positive integer or null"}), 400
 
     response = (
         supabase.table("events")
@@ -162,7 +168,13 @@ def event_item(event_id):
             return jsonify({"error": "Event not found"}), 404
         return jsonify(with_availability(response.data[0]))
 
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    if payload is None:
+        if request.data:
+            return jsonify({"error": "Request body must be valid JSON"}), 400
+        payload = {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     organizer_id = payload.get("organizer_id") or request.args.get("organizer_id")
     if not organizer_id:
         return jsonify({"error": "organizer_id is required"}), 400
@@ -192,8 +204,8 @@ def event_item(event_id):
     status = str(payload.get("status", event.get("status", "open"))).strip().casefold()
     if not title:
         return jsonify({"error": "title is required"}), 400
-    if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1:
-        return jsonify({"error": "capacity must be a positive integer"}), 400
+    if capacity is not None and (isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 1 or capacity > 2147483647):
+        return jsonify({"error": "capacity must be a positive integer or null"}), 400
     if status not in {"open", "closed"}:
         return jsonify({"error": "status must be open or closed"}), 400
 
@@ -218,7 +230,7 @@ def create_registration():
         return jsonify({"error": "Request body must be a JSON object"}), 400
     user_id = payload.get("user_id")
     event_id = payload.get("event_id")
-    if not user_id or not event_id:
+    if not isinstance(user_id, str) or not user_id.strip() or not isinstance(event_id, str) or not event_id.strip():
         return jsonify({"error": "user_id and event_id are required"}), 400
 
     response = supabase.rpc(

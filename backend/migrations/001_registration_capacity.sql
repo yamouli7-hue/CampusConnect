@@ -12,6 +12,10 @@ DECLARE
     registration_row public.registrations%ROWTYPE;
     registered_count bigint;
 BEGIN
+    IF p_user_id IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'registration_ids_required';
+    END IF;
+
     SELECT * INTO event_row
     FROM public.events
     WHERE id = p_event_id
@@ -43,7 +47,6 @@ BEGIN
     RETURN to_jsonb(registration_row);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.campusconnect_unregister_event(p_user_id uuid, p_event_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -98,10 +101,10 @@ BEGIN
     SELECT count(*) INTO registered_count
     FROM public.registrations
     WHERE event_id = p_event_id;
-    IF p_capacity < registered_count THEN
+    IF p_capacity IS NOT NULL AND p_capacity < registered_count THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'capacity_below_registrations';
     END IF;
-    IF p_capacity IS NULL OR p_capacity < 1 OR p_title IS NULL OR length(trim(p_title)) = 0 OR lower(p_status) NOT IN ('open', 'closed') THEN
+    IF (p_capacity IS NOT NULL AND p_capacity < 1) OR p_title IS NULL OR length(trim(p_title)) = 0 OR p_status IS NULL OR lower(p_status) NOT IN ('open', 'closed') THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'invalid_event_values';
     END IF;
 
@@ -135,4 +138,4 @@ BEGIN
     DELETE FROM public.events WHERE id = p_event_id;
     RETURN true;
 END;
-$$;
+$$;\n

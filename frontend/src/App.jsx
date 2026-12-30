@@ -362,13 +362,14 @@ function StudentEventCard({ event, index, organizerEmail, registered, busy, onDe
   const actionLabel = closed ? "Registration closed" : full ? "Event full" : registered ? "Cancel registration" : "Register now";
   return <article className="event-card">
     <div className={`event-art art-${index % 4}`} aria-hidden="true"><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><Icon>{index % 3 === 0 ? "auto_awesome" : index % 3 === 1 ? "diversity_3" : "lightbulb"}</Icon></div>
-    <div className="event-card-body"><div className="event-card-meta"><span className="organizer-tag"><Icon>groups</Icon>{event.organizer?.email || event.organizer_email || organizerEmail || "Campus organizer"}</span>{registered && <span className="status-chip success"><Icon>check</Icon>Registered</span>}</div><h2>{event.title}</h2><div className="event-facts"><span><Icon>confirmation_number</Icon>{Number(event.registration_count || 0)} registered</span><span><Icon>event_seat</Icon>{seats == null ? `${event.capacity ?? "—"} capacity` : `${seats} seats left`}</span></div><div className="event-card-footer"><span className={`status-chip ${closed ? "muted" : full ? "warning" : "success"}`}>{closed ? "Closed" : full ? "Full" : "Open"}</span><button className="button secondary small" onClick={() => onDetails(event)}>View details</button></div><div className="event-quick-action">{registered ? <button className="text-button danger-text" disabled={busy} onClick={() => onCancel(event)}>{busy ? "Working…" : "Cancel registration"}</button> : <button className="text-button" disabled={busy || closed || full} onClick={() => onRegister(event)}>{busy ? "Working…" : actionLabel}<Icon>arrow_forward</Icon></button>}</div></div>
+    <div className="event-card-body"><div className="event-card-meta"><span className="organizer-tag"><Icon>groups</Icon>{event.organizer?.email || event.organizer_email || organizerEmail || "Campus organizer"}</span>{registered && <span className="status-chip success"><Icon>check</Icon>Registered</span>}</div><h2>{event.title}</h2><div className="event-facts"><span><Icon>confirmation_number</Icon>{Number(event.registration_count || 0)} registered</span><span><Icon>event_seat</Icon>{seats == null ? "No seat limit" : `${seats} seats left`}</span></div><div className="event-card-footer"><span className={`status-chip ${closed ? "muted" : full ? "warning" : "success"}`}>{closed ? "Closed" : full ? "Full" : "Open"}</span><button className="button secondary small" onClick={() => onDetails(event)}>View details</button></div><div className="event-quick-action">{registered ? <button className="text-button danger-text" disabled={busy} onClick={() => onCancel(event)}>{busy ? "Working…" : "Cancel registration"}</button> : <button className="text-button" disabled={busy || closed || full} onClick={() => onRegister(event)}>{busy ? "Working…" : actionLabel}<Icon>arrow_forward</Icon></button>}</div></div>
   </article>;
 }
 
 function OrganizerDashboard({ activeUser, events, totalRegistrations, busy, onCreate, onEdit, onToggleStatus, onDelete, onAttendees }) {
   const openCount = events.filter((event) => !statusIsClosed(event)).length;
-  const seatsLeft = events.reduce((sum, event) => sum + Number(event.seats_remaining || 0), 0);
+  const hasUnlimitedSeats = events.some((event) => !statusIsClosed(event) && event.seats_remaining == null);
+  const seatsLeft = hasUnlimitedSeats ? "∞" : events.reduce((sum, event) => sum + Number(event.seats_remaining || 0), 0);
   return <section className="dashboard-stack">
     <div className="organizer-heading"><div className="hero-copy"><p className="eyebrow">Organizer workspace</p><h1>Manage your events</h1><p>Create an event, keep capacity current, and review the students registered under {activeUser?.email || "this organizer"}.</p></div><button className="button primary" onClick={onCreate}><Icon>add</Icon>Create event</button></div>
     <div className="metric-grid four"><Metric icon="event_note" label="Events created" value={events.length} note="In your portfolio" /><Metric icon="groups" label="Registrations" value={totalRegistrations} note="Across your events" /><Metric icon="event_available" label="Open events" value={openCount} note="Accepting registrations" /><Metric icon="event_seat" label="Seats available" value={seatsLeft} note="Across open events" /></div>
@@ -381,9 +382,9 @@ function OrganizerDashboard({ activeUser, events, totalRegistrations, busy, onCr
 function OrganizerEventRow({ event, busy, onEdit, onToggleStatus, onDelete, onAttendees }) {
   const closed = statusIsClosed(event);
   const count = Number(event.registration_count || 0);
-  const capacity = Number(event.capacity || 0);
+  const capacity = event.capacity == null ? null : Number(event.capacity);
   const fill = capacity ? Math.min(100, (count / capacity) * 100) : 0;
-  return <article className="manage-row"><div className="manage-event-title"><span className="manage-icon"><Icon>event</Icon></span><div><strong>{event.title}</strong><span className="muted-line">{event.id}</span></div></div><div className="manage-status"><span className={`status-chip ${closed ? "muted" : "success"}`}>{closed ? "Closed" : "Open"}</span></div><div className="manage-capacity"><div className="capacity-label"><strong>{count}</strong><span> / {capacity} registrations</span></div><div className="progress-track"><span style={{ width: `${fill}%` }} /></div><small>{event.seats_remaining ?? "—"} seats remaining</small></div><div className="manage-actions"><button className="icon-action" onClick={() => onAttendees(event)} title="View registered students" aria-label={`View registered students for ${event.title}`}><Icon>group</Icon></button><button className="icon-action" onClick={() => onEdit(event)} title="Edit event" aria-label={`Edit ${event.title}`}><Icon>edit</Icon></button><button className="icon-action" disabled={busy} onClick={() => onToggleStatus(event)} title={closed ? "Reopen registration" : "Close registration"} aria-label={closed ? `Reopen ${event.title}` : `Close ${event.title}`}><Icon>{closed ? "lock_open" : "lock"}</Icon></button><button className="icon-action danger" disabled={busy} onClick={() => onDelete(event)} title="Delete event" aria-label={`Delete ${event.title}`}><Icon>delete</Icon></button></div></article>;
+  return <article className="manage-row"><div className="manage-event-title"><span className="manage-icon"><Icon>event</Icon></span><div><strong>{event.title}</strong><span className="muted-line">{event.id}</span></div></div><div className="manage-status"><span className={`status-chip ${closed ? "muted" : "success"}`}>{closed ? "Closed" : "Open"}</span></div><div className="manage-capacity"><div className="capacity-label"><strong>{count}</strong><span> / {capacity == null ? "No limit" : `${capacity} registrations`}</span></div>{capacity != null && <div className="progress-track"><span style={{ width: `${fill}%` }} /></div>}<small>{event.seats_remaining == null ? "No seat limit" : `${event.seats_remaining} seats remaining`}</small></div><div className="manage-actions"><button className="icon-action" onClick={() => onAttendees(event)} title="View registered students" aria-label={`View registered students for ${event.title}`}><Icon>group</Icon></button><button className="icon-action" onClick={() => onEdit(event)} title="Edit event" aria-label={`Edit ${event.title}`}><Icon>edit</Icon></button><button className="icon-action" disabled={busy} onClick={() => onToggleStatus(event)} title={closed ? "Reopen registration" : "Close registration"} aria-label={closed ? `Reopen ${event.title}` : `Close ${event.title}`}><Icon>{closed ? "lock_open" : "lock"}</Icon></button><button className="icon-action danger" disabled={busy} onClick={() => onDelete(event)} title="Delete event" aria-label={`Delete ${event.title}`}><Icon>delete</Icon></button></div></article>;
 }
 
 function EmptyState({ icon, title, detail, action }) {
@@ -411,21 +412,21 @@ function EventDetailsModal({ event, organizerEmail, registered, busy, onClose, o
 
 function EventFormModal({ event, busy, error, onClose, onSave }) {
   const [title, setTitle] = useState(event?.title || "");
-  const [capacity, setCapacity] = useState(event?.capacity ?? 40);
+  const [capacity, setCapacity] = useState(event?.capacity ?? "");
   const [localError, setLocalError] = useState("");
   const submit = (formEvent) => {
     formEvent.preventDefault();
     const cleanTitle = title.trim();
-    const amount = Number(capacity);
     if (!cleanTitle) return setLocalError("Enter an event title.");
-    if (!Number.isInteger(amount) || amount < Number(event?.registration_count || 0) || amount < 1) return setLocalError(`Capacity must be at least ${event?.registration_count || 0} current registrations.`);
+    const amount = capacity === "" ? null : Number(capacity);
+    if (amount !== null && (!Number.isInteger(amount) || amount > 2147483647 || amount < Number(event?.registration_count || 0) || amount < 1)) return setLocalError(`Capacity must be at least ${event?.registration_count || 0} current registrations, or left blank for no limit.`);
     setLocalError("");
     onSave({ title: cleanTitle, capacity: amount });
   };
   return <ModalFrame title={event ? "Edit event" : "Create event"} subtitle="Event details are saved to your campus database." onClose={onClose}>
     <form className="event-form" onSubmit={submit}>
       <label className="form-field"><span>Event title</span><input autoFocus maxLength="180" value={title} onChange={(eventChange) => setTitle(eventChange.target.value)} placeholder="e.g. Student research showcase" required /></label>
-      <label className="form-field"><span>Seat capacity</span><input type="number" min={event?.registration_count || 1} step="1" value={capacity} onChange={(eventChange) => setCapacity(eventChange.target.value)} required /><small>Current registrations: {event?.registration_count || 0}. Capacity cannot be set below that count.</small></label>
+      <label className="form-field"><span>Seat capacity</span><input type="number" min={event?.registration_count || 1} max="2147483647" step="1" value={capacity} onChange={(eventChange) => setCapacity(eventChange.target.value)} /><small>Current registrations: {event?.registration_count || 0}. Leave blank for no seat limit.</small></label>
       {(localError || error) && <p className="form-error" role="alert">{localError || error}</p>}
       <div className="form-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={busy}><Icon>{event ? "save" : "publish"}</Icon>{busy ? "Saving…" : event ? "Save changes" : "Publish event"}</button></div>
     </form>

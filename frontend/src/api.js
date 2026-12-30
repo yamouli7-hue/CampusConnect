@@ -1,0 +1,34 @@
+﻿const configuredBase = import.meta.env.VITE_API_BASE_URL?.trim() || "";
+const withScheme = configuredBase && !/^https?:\/\//i.test(configuredBase)
+  ? `https://${configuredBase}`
+  : configuredBase;
+const API_BASE = withScheme.replace(/\/+$/, "");
+
+export async function api(path, options = {}) {
+  if (import.meta.env.PROD && !API_BASE) {
+    throw new Error("VITE_API_BASE_URL is not configured for this deployment.");
+  }
+  if (import.meta.env.PROD && API_BASE && !API_BASE.startsWith("https://")) {
+    throw new Error("The production API URL must use HTTPS.");
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
+    },
+  });
+
+  if (response.status === 204) return null;
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(body?.error || `Request failed (${response.status})`);
+  }
+  return body;
+}
+
+export function jsonBody(value) {
+  return { body: JSON.stringify(value) };
+}

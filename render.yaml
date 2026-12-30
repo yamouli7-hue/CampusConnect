@@ -10,3 +10,19 @@
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
+
+  - type: web
+    name: campusconnect-frontend
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: campusconnect-api
+          property: host

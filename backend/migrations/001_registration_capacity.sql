@@ -138,4 +138,7 @@ BEGIN
     DELETE FROM public.events WHERE id = p_event_id;
     RETURN true;
 END;
-$$;\n
+$$;
+
+-- Refresh PostgREST's function cache so the new RPC endpoints are available immediately.
+NOTIFY pgrst, 'reload schema';

@@ -280,6 +280,27 @@ class ApiWorkflowTests(unittest.TestCase):
         finally:
             api_module.supabase = original
 
+    def test_missing_registration_rpc_reports_required_migration(self):
+        original = api_module.supabase
+
+        class MissingMigrationSupabase:
+            def rpc(self, _name, _params):
+                raise APIError({
+                    "code": "PGRST202",
+                    "message": "Could not find the function public.campusconnect_register_event(p_event_id, p_user_id) in the schema cache",
+                })
+
+        try:
+            api_module.supabase = MissingMigrationSupabase()
+            response = self.client.post("/api/registrations", json={
+                "user_id": "00000000-0000-0000-0000-000000000001",
+                "event_id": "00000000-0000-0000-0000-000000000002",
+            })
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("001_registration_capacity.sql", response.get_json()["error"])
+        finally:
+            api_module.supabase = original
+
 
 if __name__ == "__main__":
     unittest.main()

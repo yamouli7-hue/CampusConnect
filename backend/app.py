@@ -38,6 +38,8 @@ def db_error_response(error):
     message = str(getattr(error, "message", "") or "")
     lowered = message.lower()
 
+    if code == "PGRST202" and "campusconnect_" in lowered:
+        return jsonify({"error": "CampusConnect database functions are missing. Apply backend/migrations/001_registration_capacity.sql in the Supabase SQL Editor, then retry."}), 503
     if code in {"22P02", "22003", "22023"}:
         return jsonify({"error": "Request contains an invalid identifier or value"}), 400
     if code == "23505" or "duplicate_registration" in lowered:

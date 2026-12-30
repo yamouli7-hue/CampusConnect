@@ -1,12 +1,12 @@
-# CampusConnect
+﻿# CampusConnect
 
 CampusConnect is a React and Flask campus event hub backed by Supabase. It provides public Student and Organizer workspaces, event registration, capacity tracking, and attendee lists.
 
 ## Project layout
 
-- `app.py` — Flask API, deployed from the repository root.
-- `frontend/` — React/Vite application.
-- `backend/migrations/001_registration_capacity.sql` — database functions and uniqueness constraint required for concurrent, capacity-safe registration.
+- `app.py` â€” Flask API, deployed from the repository root.
+- `frontend/` â€” React/Vite application.
+- `backend/migrations/001_registration_capacity.sql` â€” database functions and uniqueness constraint required for concurrent, capacity-safe registration.
 
 ## Local setup
 
@@ -69,4 +69,4 @@ The Flask tests use an in-memory Supabase mock. They verify route behavior and s
 4. Add `VITE_API_BASE_URL` in **Production**, **Preview**, and **Development** to the public Render API origin, including `https://` and without a trailing path. Example format: `https://<your-render-service>.onrender.com`.
 5. Redeploy after adding or changing the variable because Vite embeds it at build time.
 
-The exact Render host must be copied from the Render service's **Settings → Domains**. The example host in this document is a format example, not a verified service URL. The frontend rejects an unset production API URL and rejects non-HTTPS production API URLs. The Flask API allows cross-origin requests and handles JSON preflight requests.
+The exact Render host must be copied from the Render service Settings > Domains page. The example host above is a format example, not a verified service URL. The frontend rejects an unset production API URL and rejects non-HTTPS production API URLs. The Flask API allows cross-origin requests and handles JSON preflight requests.

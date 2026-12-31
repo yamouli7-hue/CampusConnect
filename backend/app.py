@@ -120,7 +120,8 @@ def list_users():
     role = request.args.get("role", "").strip().casefold()
     users = response.data
     if role:
-        users = [user for user in users if str(user.get("role", "")).casefold() == role]
+        matching_roles = {"student", "attendee"} if role in {"student", "attendee"} else {role}
+        users = [user for user in users if str(user.get("role", "")).strip().casefold() in matching_roles]
     return jsonify(users)
 
 

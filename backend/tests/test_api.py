@@ -141,8 +141,8 @@ class FakeSupabase:
         self.next_registration = 1
         self.tables = {
             "users": [
-                {"id": "student-1", "email": "student1@example.edu", "role": "student"},
-                {"id": "student-2", "email": "student2@example.edu", "role": "student"},
+                {"id": "student-1", "email": "student1@example.edu", "role": "attendee"},
+                {"id": "student-2", "email": "student2@example.edu", "role": "attendee"},
                 {"id": "organizer-1", "email": "organizer@example.edu", "role": "organizer"},
             ],
             "events": [{"id": "event-1", "organizer_id": "organizer-1", "title": "Campus forum", "capacity": 2, "status": "open"}],
@@ -227,6 +227,8 @@ class ApiWorkflowTests(unittest.TestCase):
     def test_users_role_switch_and_owner_checks(self):
         students = self.client.get("/api/users?role=student").get_json()
         self.assertEqual(len(students), 2)
+        attendees = self.client.get("/api/users?role=attendee").get_json()
+        self.assertEqual(len(attendees), 2)
         denied = self.client.patch("/api/events/event-1", json={"organizer_id": "student-1", "title": "Nope", "capacity": 2, "status": "open"})
         self.assertEqual(denied.status_code, 403)
 

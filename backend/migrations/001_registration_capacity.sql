@@ -16,10 +16,13 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'registration_ids_required';
     END IF;
 
+    -- Serialize every registration-related operation for this event without
+    -- requiring UPDATE privileges on the public events row.
+    PERFORM pg_advisory_xact_lock(hashtextextended('campusconnect:event:' || p_event_id::text, 0));
+
     SELECT * INTO event_row
     FROM public.events
-    WHERE id = p_event_id
-    FOR UPDATE;
+    WHERE id = p_event_id;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'event_not_found';
@@ -55,10 +58,15 @@ DECLARE
     event_row public.events%ROWTYPE;
     registration_row public.registrations%ROWTYPE;
 BEGIN
+    IF p_user_id IS NULL OR p_event_id IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'registration_ids_required';
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtextextended('campusconnect:event:' || p_event_id::text, 0));
+
     SELECT * INTO event_row
     FROM public.events
-    WHERE id = p_event_id
-    FOR UPDATE;
+    WHERE id = p_event_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'event_not_found';
     END IF;
@@ -87,10 +95,15 @@ DECLARE
     event_row public.events%ROWTYPE;
     registered_count bigint;
 BEGIN
+    IF p_event_id IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'event_id_required';
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtextextended('campusconnect:event:' || p_event_id::text, 0));
+
     SELECT * INTO event_row
     FROM public.events
-    WHERE id = p_event_id
-    FOR UPDATE;
+    WHERE id = p_event_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'event_not_found';
     END IF;
@@ -123,10 +136,15 @@ AS $$
 DECLARE
     event_row public.events%ROWTYPE;
 BEGIN
+    IF p_event_id IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'event_id_required';
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtextextended('campusconnect:event:' || p_event_id::text, 0));
+
     SELECT * INTO event_row
     FROM public.events
-    WHERE id = p_event_id
-    FOR UPDATE;
+    WHERE id = p_event_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'event_not_found';
     END IF;

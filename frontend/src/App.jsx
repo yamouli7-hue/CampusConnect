@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, jsonBody } from "./api";
 
 const roleLabels = { student: "Student", organizer: "Organizer" };
+const normalizeRole = (value) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized === "attendee" ? "student" : normalized;
+};
 const statusIsClosed = (event) => String(event.status || "open").toLowerCase() === "closed";
 const formatDate = (value) => {
   if (!value) return "No date stored";
@@ -40,7 +44,7 @@ function App() {
   const [formError, setFormError] = useState("");
   const refreshSequence = useRef(0);
 
-  const currentUser = users.find((user) => user.id === activeUserId && String(user.role).toLowerCase() === role) || null;
+  const currentUser = users.find((user) => user.id === activeUserId && normalizeRole(user.role) === role) || null;
   const registrationEventIds = useMemo(() => new Set(registrations.map((item) => item.event_id)), [registrations]);
   const organizerEvents = useMemo(
     () => role === "organizer" ? events.filter((event) => event.organizer_id === activeUserId) : events,
@@ -57,7 +61,7 @@ function App() {
       ]);
       if (sequence !== refreshSequence.current) return;
       const rolePeople = Array.isArray(people) ? people : [];
-      setUsers((previous) => [...previous.filter((user) => String(user.role).toLowerCase() !== role), ...rolePeople]);
+      setUsers((previous) => [...previous.filter((user) => normalizeRole(user.role) !== role), ...rolePeople]);
       setEvents(Array.isArray(eventRows) ? eventRows : []);
 
       const savedId = localStorage.getItem(`campusconnect-${role}`) || "";
@@ -256,7 +260,7 @@ function App() {
             <span className="sr-only">Choose {roleLabels[role]} user</span>
             <Icon>person</Icon>
             <select value={activeUserId} onChange={(event) => chooseUser(event.target.value)} aria-label={`Choose ${roleLabels[role]} user`}>
-              {users.filter((user) => String(user.role).toLowerCase() === role).map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
+              {users.filter((user) => normalizeRole(user.role) === role).map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
             </select>
           </label>
         </div>

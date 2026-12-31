@@ -285,7 +285,7 @@ class ApiWorkflowTests(unittest.TestCase):
     def test_missing_registration_rpc_reports_required_migration(self):
         original = api_module.supabase
 
-        class MissingMigrationSupabase:
+        class MissingMigrationSupabase(FakeSupabase):
             def rpc(self, _name, _params):
                 raise APIError({
                     "code": "PGRST202",
@@ -295,8 +295,8 @@ class ApiWorkflowTests(unittest.TestCase):
         try:
             api_module.supabase = MissingMigrationSupabase()
             response = self.client.post("/api/registrations", json={
-                "user_id": "00000000-0000-0000-0000-000000000001",
-                "event_id": "00000000-0000-0000-0000-000000000002",
+                "user_id": "student-1",
+                "event_id": "event-1",
             })
             self.assertEqual(response.status_code, 503)
             self.assertIn("001_registration_capacity.sql", response.get_json()["error"])

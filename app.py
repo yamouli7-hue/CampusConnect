@@ -239,10 +239,19 @@ def create_registration():
     if not isinstance(user_id, str) or not user_id.strip() or not isinstance(event_id, str) or not event_id.strip():
         return jsonify({"error": "user_id and event_id are required"}), 400
 
-    response = supabase.rpc(
-        "campusconnect_register_event",
-        {"p_user_id": user_id, "p_event_id": event_id},
-    ).execute()
+    event_response = supabase.table("events").select("id").eq("id", event_id).limit(1).execute()
+    if not event_response.data:
+        return jsonify({"error": "Event not found"}), 404
+
+    try:
+        response = supabase.rpc(
+            "campusconnect_register_event",
+            {"p_user_id": user_id, "p_event_id": event_id},
+        ).execute()
+    except APIError as error:
+        if str(getattr(error, "code", "") or "") == "P0002" and "event_not_found" in str(getattr(error, "message", "") or "").lower():
+            return jsonify({"error": "Supabase registration function is out of date. Re-run backend/migrations/001_registration_capacity.sql in the Supabase SQL Editor."}), 503
+        raise
     return jsonify(response.data), 201
 
 

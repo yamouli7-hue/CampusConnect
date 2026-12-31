@@ -72,7 +72,7 @@ The Flask tests use an in-memory Supabase mock. They verify route behavior and s
 1. Import the GitHub repository in Vercel.
 2. Set **Root Directory** to `frontend` and enable the option to include files outside the root directory if Vercel asks. The API source does not need to be part of the frontend build.
 3. Use Framework Preset `Vite`, Install Command `npm ci`, Build Command `npm run build`, and Output Directory `dist`. `frontend/vercel.json` supplies these settings and a SPA rewrite.
-4. Add `VITE_API_BASE_URL` in **Production**, **Preview**, and **Development** to the public Render API origin, including `https://` and without a trailing path. Example format: `https://<your-render-service>.onrender.com`.
+4. The repository includes the public Render origin in `frontend/.env.production`; Vite uses it when Vercel does not provide `VITE_API_BASE_URL`. You can set that variable in **Production**, **Preview**, and **Development** to override the file value.
 5. Redeploy after adding or changing the variable because Vite embeds it at build time.
 
 The exact Render host must be copied from the Render service Settings > Domains page. The example host above is a format example, not a verified service URL. The frontend rejects an unset production API URL and rejects non-HTTPS production API URLs. The Flask API allows cross-origin requests and handles JSON preflight requests.
